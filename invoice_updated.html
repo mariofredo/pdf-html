@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta content="width=device-width, initial-scale=1.0" name="viewport" />
+    <title>Document</title>
+    <!-- Minimal font set: Poppins 400/700 embedded (base64 placeholders) + Noto Sans TC external -->
+    <style>
+      /* Poppins Regular (400) */
+      @font-face {
+        font-family: 'Poppins';
+        font-style: normal;
+        font-weight: 400;
+        font-display: swap;
+        src: url('data:font/woff2;base64,{{POP_REG_BASE64}}') format('woff2');
+      }
+
+      /* Poppins Bold (700) */
+      @font-face {
+        font-family: 'Poppins';
+        font-style: normal;
+        font-weight: 700;
+        font-display: swap;
+        src: url('data:font/woff2;base64,{{POP_BOLD_BASE64}}') format('woff2');
+      }
+
+      /* Noto Sans TC Regular (Traditional Chinese) */
+      @font-face {
+        font-family: 'Noto Sans TC';
+        font-style: normal;
+        font-weight: 400;
+        font-display: swap;
+        src: url('data:font/woff2;base64,{{NOTO_TC_REG_BASE64}}')
+          format('woff2');
+      }
+
+      /* Noto Sans SC Regular (Simplified Chinese) */
+      @font-face {
+        font-family: 'Noto Sans SC';
+        font-style: normal;
+        font-weight: 400;
+        font-display: swap;
+        src: url('data:font/woff2;base64,{{NOTO_SC_REG_BASE64}}')
+          format('woff2');
+      }
+    </style>
+    <style>
+      * {
+        padding: 0;
+        margin: 0;
+        box-sizing: border-box;
+      }
+
+      body {
+        /* Add Traditional Chinese fallback before generic */
+        font-family: 'Poppins', 'Noto Sans TC', sans-serif;
+      }
+
+      /* --- Promo / Discount table styling for PDF readability --- */
+      .promo-wrapper {
+        margin-top: 4px;
+        /* page-break-before: always; */
+      }
+
+      table.promo-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 9px;
+        table-layout: fixed;
+      }
+
+      table.promo-table thead th {
+        background: #f5f5f5;
+        font-weight: 700;
+        padding: 4px 3px;
+        border: 1px solid #e0e0e0;
+      }
+
+      table.promo-table tbody td {
+        padding: 3px 3px;
+        vertical-align: top;
+        border: 1px solid #e0e0e0;
+        word-break: break-word;
+      }
+
+      table.promo-table tbody td.num {
+        text-align: right;
+        white-space: nowrap;
+        font-weight: 700;
+      }
+
+      table.promo-table tfoot td {
+        padding: 3px 3px;
+        border: 1px solid #e0e0e0;
+        word-break: break-word;
+      }
+
+      table.promo-table tfoot tr.promo-group-row td {
+        background: #fafafa;
+        font-weight: 700;
+        font-size: 8.8px;
+      }
+
+      .promo-group-row td {
+        background: #fafafa;
+        font-weight: 700;
+        font-size: 8.8px;
+      }
+
+      /* --- Items table: match promo table readability --- */
+      table.invoice-items {
+        width: 100%;
+        border-collapse: collapse;
+        table-layout: fixed;
+        font-size: 10px;
+        background: #ffffff;
+      }
+
+      table.invoice-items thead th {
+        background: #f5f5f5;
+        font-weight: 700;
+        padding: 6px 6px;
+        border: 1px solid #e0e0e0;
+        text-align: center;
+      }
+
+      table.invoice-items tbody td {
+        padding: 8px 6px;
+        vertical-align: top;
+        border: 1px solid #e0e0e0;
+        word-break: break-word;
+        background: #ffffff;
+      }
+
+      .totals-grid {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        align-items: baseline;
+      }
+
+      .totals-grid p {
+        margin: 0;
+      }
+
+      hr.thin {
+        border: 0;
+        border-top: 1px solid #2d2d2d;
+        margin: 4px 0 6px;
+      }
+
+      /* Alignment helpers for item table */
+      .t-right {
+        text-align: right;
+      }
+
+      .t-center {
+        text-align: center;
+      }
+
+      .t-left {
+        text-align: left;
+      }
+
+      .preline {
+        white-space: pre-line;
+      }
+
+      @page {
+        size: A4;
+        margin-top: 10mm;
+        /* margin-left: 20mm;
+        margin-right: 20mm; */
+        margin-bottom: 15mm;
+
+        @bottom-center {
+          content: 'Page ' counter(page) ' of ' counter(pages);
+          font-size: 10px;
+          font-family: 'Poppins', 'Noto Sans TC', 'Noto Sans SC', sans-serif;
+        }
+      }
+
+      .paragraph-test {
+        margin: 0;
+      }
+      /* ----------------------------------------------------------- */
+
+      thead {
+        display: table-header-group;
+      }
+
+      tfoot {
+        display: table-footer-group;
+      }
+
+      .promo-table .promo-group-row,
+      .promo-table .promo-group-row + tr {
+        page-break-inside: avoid;
+      }
+    </style>
+    <!-- Font variants pruned; dynamic embedding removed. Replace {{POP_REG_BASE64}} & {{POP_BOLD_BASE64}} server-side. -->
+  </head>
+
+  <body>
+    <div
+      style="
+        width: 100%;
+        padding: 20px;
+        font-family: 'Poppins', 'Noto Sans TC', 'Noto Sans SC', sans-serif;
+      "
+    >
+      <header>
+        <!-- Header Invoice -->
+        <div
+          style="
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+          "
+        >
+          <div style="width: 169px; height: 37px">
+            <img
+              alt="logo"
+              src="{{ LOGO_URL }}"
+              style="width: 100%; height: 100%"
+            />
+          </div>
+          <div
+            style="
+              display: flex;
+              flex-direction: column;
+              gap: 5px;
+              text-align: right;
+              font-size: 12px;
+            "
+          >
+            <p style="font-weight: 700">World-Link Asia Limited</p>
+            <p>3/F, Allied Cargo Centre</p>
+            <p>150-164 Texaco Rd, Tsuen Wan</p>
+            <p>Tel: +852 2408 0618        Fax: +852 2408 0628</p>
+          </div>
+        </div>
+        <p
+          style="
+            font-size: 16px;
+            font-weight: 700;
+            text-align: center;
+            padding: 14px 0;
+          "
+        >
+          Invoice
+          <span
+            style="
+              font-family: 'Poppins', 'Noto Sans TC', 'Noto Sans SC';
+              font-weight: 400;
+            "
+            >銷售發票</span
+          >
+        </p>
+        <!-- Customer Info -->
+        <div
+          style="display: flex; justify-content: space-between; font-size: 10px"
+        >
+          <div style="width: 60%">
+            <div style="display: grid; grid-template-columns: 0.5fr 1fr">
+              <p style="font-weight: 700">Customer Code/客戶號碼:</p>
+              <div>
+                <p>{{ Customer Code }}</p>
+              </div>
+            </div>
+            <div style="display: grid; grid-template-columns: 0.5fr 1fr">
+              <p style="font-weight: 700">To/致:</p>
+              <div>
+                <p>{{ Customer Company Name }}</p>
+                <p>{{ Company Headquarters/ Office Address Line 1 }}</p>
+                <p>{{ Company Headquarters/ Office Address Line 2 }}</p>
+              </div>
+            </div>
+            <div style="display: grid; grid-template-columns: 0.5fr 1fr">
+              <p style="font-weight: 700">Telephone/電話:</p>
+              <div>
+                <p>{{ Telephone Number }}</p>
+              </div>
+            </div>
+            <div style="display: grid; grid-template-columns: 0.5fr 1fr">
+              <p style="font-weight: 700">Delivery Address/地址:</p>
+              <div>
+                <p>{{ Delivery Address 1 }}</p>
+                <p>{{ Delivery Address 2 }}</p>
+                <p>{{ Delivery Address 3 }}</p>
+              </div>
+            </div>
+            <div style="display: grid; grid-template-columns: 0.5fr 1fr">
+              <p style="font-weight: 700">Route Code/路線:</p>
+              <div>
+                <p>{{ Route }}</p>
+              </div>
+            </div>
+            <div
+              style="
+                display: grid;
+                grid-template-columns: 0.5fr 1fr;
+                margin-top: 8px;
+              "
+            >
+              <p style="font-weight: 700">Payment Terms:</p>
+              <div class="" style="font-weight: 700">
+                {{ Payment Terms Description }}
+              </div>
+            </div>
+            <div
+              style="
+                display: grid;
+                grid-template-columns: 0.5fr 1fr;
+                margin-top: 8px;
+              "
+            >
+              <p style="font-weight: 700">Payment Remarks:</p>
+              <div class="" style="font-weight: 700">
+                {{ Company Comment Description }}
+              </div>
+            </div>
+            <div
+              style="
+                display: grid;
+                grid-template-columns: 0.5fr 1fr;
+                margin-top: 20px;
+              "
+            >
+              <p style="font-weight: 700">Notes:</p>
+              <div style="font-weight: 700">
+                <div class="">{{ Order Remark }}</div>
+              </div>
+            </div>
+          </div>
+          <div
+            style="
+              width: 40%;
+              display: flex;
+              align-items: flex-end;
+              flex-direction: column;
+              gap: 5px;
+            "
+          >
+            <img
+              alt="barcode"
+              src="{{ BARCODE_DATA_URL }}"
+              style="width: 220px; height: auto"
+            />
+            <div
+              style="display: grid; grid-template-columns: 1fr 1fr; width: 100%"
+            >
+              <p style="font-weight: 700; text-align: left">
+                Document Number/文件號碼:
+              </p>
+              <div>
+                <p style="display: flex; justify-content: flex-end">
+                  {{ Invoice Number from BC }}
+                </p>
+              </div>
+            </div>
+            <div
+              style="display: grid; grid-template-columns: 1fr 1fr; width: 100%"
+            >
+              <p style="font-weight: 700; text-align: left">
+                Invoice Date/訂單日期:
+              </p>
+              <div>
+                <p style="display: flex; justify-content: flex-end">
+                  {{ PostingDate from BC }}
+                </p>
+              </div>
+            </div>
+            <div
+              style="display: grid; grid-template-columns: 1fr 1fr; width: 100%"
+            >
+              <p style="font-weight: 700; text-align: left">
+                Delivery Date/運輸日期:
+              </p>
+              <div>
+                <p style="display: flex; justify-content: flex-end">
+                  {{ Shipment Date }}
+                </p>
+              </div>
+            </div>
+            <div
+              style="display: grid; grid-template-columns: 1fr 1fr; width: 100%"
+            >
+              <p style="font-weight: 700; text-align: left">
+                Ext. Doc. No./外部文件編號:
+              </p>
+              <div>
+                <p style="display: flex; justify-content: flex-end">
+                  {{ External Document Number from BC }}
+                </p>
+              </div>
+            </div>
+            <div
+              style="
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                width: 100%;
+                padding-top: 20px;
+              "
+            >
+              <p style="font-weight: 700; text-align: left">Staff/職員:</p>
+              <div>
+                <p style="display: flex; justify-content: flex-end">
+                  {{ Staff Name }}
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </header>
+      <!-- Table items -->
+      <div style="margin: 18px 0; font-size: 8px">
+        <table
+          class="invoice-items"
+          style="width: 100%; border-collapse: collapse; table-layout: fixed"
+        >
+          <colgroup>
+            <col style="width: 6%" />
+            <col style="width: 46%" />
+            <col style="width: 8%" />
+            <col style="width: 8%" />
+            <col style="width: 12%" />
+            <col style="width: 10%" />
+            <col style="width: 10%" />
+          </colgroup>
+          <thead style="padding: 5px 0">
+            <tr style="font-weight: 400">
+              <th style="font-weight: 400">
+                Items/
+                <span
+                  style="
+                    font-family: 'Poppins', 'Noto Sans TC', 'Noto Sans SC';
+                    font-weight: 400;
+                  "
+                  >項目</span
+                >
+              </th>
+              <th style="font-weight: 400">
+                Product Description/
+                <span
+                  style="
+                    font-family: 'Poppins', 'Noto Sans TC', 'Noto Sans SC';
+                    font-weight: 400;
+                  "
+                  >產品說明</span
+                >
+              </th>
+              <th style="font-weight: 400">
+                Quantity/
+                <span
+                  style="
+                    font-family: 'Poppins', 'Noto Sans TC', 'Noto Sans SC';
+                    font-weight: 400;
+                  "
+                  >數量</span
+                >
+              </th>
+              <th style="font-weight: 400">
+                Units/
+                <span
+                  style="
+                    font-family: 'Poppins', 'Noto Sans TC', 'Noto Sans SC';
+                    font-weight: 400;
+                  "
+                  >單位</span
+                >
+              </th>
+              <th style="font-weight: 400">
+                Unit Price/
+                <span
+                  style="
+                    font-family: 'Poppins', 'Noto Sans TC', 'Noto Sans SC';
+                    font-weight: 400;
+                  "
+                  >單位訂價</span
+                >
+              </th>
+              <th style="font-weight: 400">
+                Discount(Max)/
+                <span
+                  style="
+                    font-family: 'Poppins', 'Noto Sans TC', 'Noto Sans SC';
+                    font-weight: 400;
+                  "
+                  >折扣 (%)</span
+                >
+              </th>
+              <th style="font-weight: 400">Item Total/ 金額</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td
+                style="
+                  padding: 10px 6px;
+                  vertical-align: top;
+                  border-bottom: 1px solid #e6e6e6;
+                  font-weight: 700;
+                  text-align: center;
+                "
+              >
+                1.
+              </td>
+              <td
+                style="
+                  padding: 10px 6px;
+                  vertical-align: top;
+                  border-bottom: 1px solid #e6e6e6;
+                  text-align: center;
+                "
+              >
+                <div style="font-weight: 700; margin-bottom: 4px">
+                  {{ SKU Code 1 }}
+                </div>
+                <div style="margin-bottom: 6px; font-weight: 700">
+                  {{ Item 1 Description }}
+                </div>
+                <div style="font-weight: 700">
+                  <div style="font-weight: 700; display: inline">
+                    {{ SKU Details }}
+                  </div>
+                  <!-- <div>Batch: {{ Batch Number }} / ETD: {{ Date }}</div> -->
+                </div>
+              </td>
+              <td
+                style="
+                  padding: 10px 6px;
+                  vertical-align: top;
+                  text-align: right;
+                  border-bottom: 1px solid #e6e6e6;
+                  font-weight: 700;
+                  text-align: center;
+                "
+              >
+                20
+              </td>
+              <td
+                style="
+                  padding: 10px 6px;
+                  vertical-align: top;
+                  border-bottom: 1px solid #e6e6e6;
+                  font-weight: 700;
+                  text-align: center;
+                "
+              >
+                CTN
+              </td>
+              <td
+                style="
+                  padding: 10px 6px;
+                  vertical-align: top;
+                  border-bottom: 1px solid #e6e6e6;
+                  font-weight: 700;
+                  text-align: center;
+                "
+              >
+                167
+              </td>
+              <td
+                style="
+                  padding: 10px 6px;
+                  vertical-align: top;
+                  text-align: right;
+                  border-bottom: 1px solid #e6e6e6;
+                  font-weight: 700;
+                  text-align: center;
+                "
+              >
+                10
+              </td>
+              <td
+                style="
+                  padding: 10px 6px;
+                  vertical-align: top;
+                  text-align: right;
+                  border-bottom: 1px solid #e6e6e6;
+                  font-weight: 700;
+                  text-align: center;
+                "
+              >
+                3340
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <!-- Discount & Totals (Refactored) -->
+      <div
+        style="
+          display: flex;
+          justify-content: space-between;
+          width: 100%;
+          margin-top: 6px;
+        "
+      >
+        <!-- Left: Promotion breakdown table -->
+        <div class="promo-wrapper" style="font-size: 10px; width: 60%">
+          <p style="font-weight: 700; margin-bottom: 4px">
+            Discount / Promotions (Item discounts already applied in line
+            totals)
+          </p>
+          <table class="promo-table">
+            <thead>
+              <tr>
+                <th style="width: 20%">Code</th>
+                <th style="width: 38%">Title</th>
+                <th style="width: 18%">Type</th>
+                <th style="width: 24%; text-align: right">Amount (HK$)</th>
+              </tr>
+            </thead>
+            <!-- <tbody class="promo-group">
+              <tr class="promo-group-row">
+                <td colspan="4">Item Level (REGULAR)</td>
+              </tr>
+              <tr>
+                <td>REGULARSKUA2</td>
+                <td>REGULAR SKU A2</td>
+                <td>REGULAR</td>
+                <td class="num">10.00</td>
+              </tr>
+              <tr>
+                <td>REGULAR TEST CASE 1 SEPT (2)</td>
+                <td>Regular Test Case 1 Sept (2)</td>
+                <td>REGULAR</td>
+                <td class="num">50.00</td>
+              </tr>
+            </tbody>
+
+            <tbody class="promo-group">
+              <tr class="promo-group-row">
+                <td colspan="4">Combo Promotions</td>
+              </tr>
+              <tr>
+                <td>PROMO2</td>
+                <td>Promo 2</td>
+                <td>COMBO</td>
+                <td class="num">70.00</td>
+              </tr>
+              <tr>
+                <td>PROMO4</td>
+                <td>Promo 4</td>
+                <td>COMBO</td>
+                <td class="num">45.00</td>
+              </tr>
+            </tbody> -->
+            <!-- <tbody> -->
+            <!-- Server should inject grouped rows. Use the following placeholders: -->
+            <!-- {{ PROMOTION_ROWS }} -->
+            <!-- Example row structure (remove in production generation):
+              <tr class="promo-group-row"><td colspan="4">Item Level (REGULAR)</td></tr>
+              <tr><td>REGULARSKUA2</td><td>REGULAR SKU A2</td><td>REGULAR</td><td class="num">10.00</td></tr>
+              <tr><td>REGULAR TEST CASE 1 SEPT (2)</td><td>Regular Test Case 1 Sept (2)</td><td>REGULAR</td><td class="num">50.00</td></tr>
+              <tr class="promo-group-row"><td colspan="4">Combo Promotions</td></tr>
+              <tr><td>PROMO2</td><td>Promo 2</td><td>COMBO</td><td class="num">70.00</td></tr>
+              <tr><td>PROMO4</td><td>Promo 4</td><td>COMBO</td><td class="num">45.00</td></tr>
+              <tr class="promo-group-row"><td colspan="4">Spend Promotions</td></tr>
+              <tr><td>STARTATTEST</td><td>STARTATTEST</td><td>TOTAL $</td><td class="num">1,000.00</td></tr>
+              <tr class="promo-group-row"><td colspan="4">Payment Terms Discount</td></tr>
+              <tr><td>COD</td><td>Cash On Delivery</td><td>TERMS</td><td class="num">21.84</td></tr>
+              -->
+            {{ PROMOTION_ROWS }}
+            <!-- Optional: total discount row inside table -->
+            <!-- Total transaction-level discount only (combo + spend + payment terms) -->
+            <!-- <tr class="promo-group-row">
+                <td colspan="3" style="text-align: right">
+                  Total Transaction Discount
+                </td>
+                <td class="num">{{ TOTAL_DISCOUNT }}</td>
+              </tr> -->
+            <!-- Optional: show regular discount total separately if needed (already included in line totals) -->
+            <!-- <tr class="promo-group-row"><td colspan="3" style="text-align:right">Regular Item Discount (info)</td><td class="num">{{ REGULAR_DISCOUNT_TOTAL }}</td></tr> -->
+            <!-- </tbody> -->
+            <tfoot>
+              <tr class="promo-group-row">
+                <td colspan="3" style="text-align: right">
+                  Total Transaction Discount
+                </td>
+                <td class="num">{{ TOTAL_DISCOUNT }}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+        <!-- Right: monetary totals -->
+        <div
+          style="
+            font-size: 10px;
+            width: 38%;
+            display: flex;
+            justify-content: flex-end;
+            flex-direction: column;
+          "
+        >
+          <div class="totals-grid">
+            <p>Total</p>
+            <p
+              style="
+                display: flex;
+                gap: 6px;
+                min-width: 140px;
+                justify-content: flex-end;
+              "
+            >
+              <span>HK$</span
+              ><span style="font-weight: 700">{{ TOTAL_BEFORE_DISCOUNT }}</span>
+            </p>
+          </div>
+          <div class="totals-grid" style="margin-top: 2px">
+            <p>Less: Total Discount</p>
+            <p
+              style="
+                display: flex;
+                gap: 6px;
+                min-width: 140px;
+                justify-content: flex-end;
+              "
+            >
+              <span>- HK$</span
+              ><span style="font-weight: 700">{{ TOTAL_DISCOUNT }}</span>
+            </p>
+          </div>
+          <div class="totals-grid" style="margin-top: 2px">
+            <p>Grand Total</p>
+            <p
+              style="
+                display: flex;
+                gap: 6px;
+                min-width: 140px;
+                justify-content: flex-end;
+              "
+            >
+              <span>HK$</span
+              ><span style="font-weight: 700"
+                >{{ GRAND_TOTAL_BEFORE_ROUNDING }}</span
+              >
+            </p>
+          </div>
+          <div class="totals-grid" style="margin-top: 2px">
+            <p>Rounding Amount</p>
+            <p
+              style="
+                display: flex;
+                gap: 6px;
+                min-width: 140px;
+                justify-content: flex-end;
+              "
+            >
+              <span>HK$</span
+              ><span style="font-weight: 700">{{ ROUNDING_FEE }}</span>
+            </p>
+          </div>
+          <hr class="thin" />
+          <div class="totals-grid">
+            <p style="font-weight: 700">Final Total</p>
+            <p
+              style="
+                display: flex;
+                gap: 6px;
+                min-width: 140px;
+                justify-content: flex-end;
+              "
+            >
+              <span>HK$</span
+              ><span style="font-weight: 700">{{ GRAND_TOTAL }}</span>
+            </p>
+          </div>
+        </div>
+      </div>
+      <!-- HK dollars -->
+      <div style="font-weight: 700; font-size: 10px; padding: 10px 0">
+        <p>
+          <span
+            style="
+              font-family: 'Poppins', 'Noto Sans TC', 'Noto Sans SC';
+              font-weight: 400;
+            "
+            >合共</span
+          >HONG KONG DOLLARS
+          <span
+            style="
+              font-family: 'Poppins', 'Noto Sans TC', 'Noto Sans SC';
+              font-weight: 400;
+            "
+            >{{ GRAND_TOTAL_CHINESE }}</span
+          >
+        </p>
+        <p>HONG KONG DOLLARS {{ GRAND_TOTAL_ENGLISH }} ONLY</p>
+      </div>
+      <!-- Payment / Notes / Signature -->
+      <div
+        style="
+          display: flex;
+          justify-content: space-between;
+          font-size: 10px;
+          font-weight: 700;
+        "
+      >
+        <div style="width: 60%">
+          <!-- <div
+            style="
+              display: grid;
+              grid-template-columns: 0.5fr 1fr;
+              margin-top: 8px;
+            "
+          >
+            <p style="font-weight: 700">Payment Terms:</p>
+            <div class="" style="font-weight: 700">
+              {{ Payment Terms Description }}
+            </div>
+          </div> -->
+          <!-- <div
+            style="
+              display: grid;
+              grid-template-columns: 0.5fr 1fr;
+              margin-top: 8px;
+            "
+          >
+            <p style="font-weight: 700">Payment Remarks:</p>
+            <div class="" style="font-weight: 700">
+              {{ Company Comment Description }}
+            </div>
+          </div> -->
+          <div
+            style="
+              display: grid;
+              grid-template-columns: 0.5fr 1fr;
+              margin-top: 8px;
+            "
+          >
+            <p style="font-weight: 700"></p>
+            <div class="" style="font-weight: 700">{{ Order Comment }}</div>
+          </div>
+          <!-- <div
+            style="
+              display: grid;
+              grid-template-columns: 0.5fr 1fr;
+              margin-top: 20px;
+            "
+          >
+            <p style="font-weight: 700">Notes:</p>
+            <div style="font-weight: 700">
+              <div class="">{{ Order Remark }}</div>
+            </div>
+          </div> -->
+        </div>
+        <div style="width: 40%">
+          <p style="text-align: right">Customer signature</p>
+          <p style="margin-top: 50px; text-align: right">
+            {{ Customer Company Name }}
+          </p>
+        </div>
+      </div>
+      <!-- Payment Method & Important Terms (Hardcoded) -->
+      <div style="margin-top: 10px; border: 1px solid #999; font-size: 10px">
+        <div style="display: grid; grid-template-columns: 1fr 1fr">
+          <!-- Payment Method -->
+          <div style="padding: 8px">
+            <p style="font-weight: 700; margin-bottom: 4px">Payment Method:</p>
+            <p>Beneficiary Name : World-Link Asia Limited</p>
+            <p>Name of Bank : The Bank of East Asia, Limited</p>
+            <p>Bank Code :</p>
+            <p>Account No. : S/A HKD 015-518-68-02327-2</p>
+          </div>
+          <!-- Important / Terms -->
+          <div style="padding: 8px; border-left: 1px solid #999">
+            <p style="font-weight: 700; margin-bottom: 4px">IMPORTANT:</p>
+            <ol style="margin: 0 0 0 16px; padding: 0 0 0 8px">
+              <li>Please count goods carefully before signing this invoice</li>
+              <li>
+                The company reserves the right to charge interest at 1% per
+                month on overdue account.
+              </li>
+              <li>
+                Notwithstanding delivery and passing of risk, the goods remain
+                the property of World-Link Asia Limited reserves the right to
+                reposses and resell any of goods to which it has retained title.
+              </li>
+            </ol>
+          </div>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>
